@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>하드웨어 vs 소프트웨어 분류하기</title>
+    <style>
+        :root {
+            --hw-color: #ff6b6b;
+            --sw-color: #4bcffa;
+            --bg-color: #f1f2f6;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            color: #2f3542;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .score-board {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 900px;
+            gap: 20px;
+        }
+
+        /* 보기 상자 */
+        .items-box {
+            background: white;
+            border: 2px solid #ced6e0;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 120px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        /* 분류 구역 */
+        .zones-container {
+            display: flex;
+            width: 100%;
+            gap: 20px;
+        }
+
+        .zone {
+            flex: 1;
+            min-height: 250px;
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.05);
+            transition: background 0.3s;
+        }
+
+        #hardware-zone {
+            background-color: #fff5f5;
+            border: 3px dashed var(--hw-color);
+        }
+
+        #software-zone {
+            background-color: #eefaff;
+            border: 3px dashed var(--sw-color);
+        }
+
+        .zone h2 {
+            margin: 0 0 15px 0;
+            font-size: 1.5rem;
+        }
+
+        #hardware-zone h2 { color: var(--hw-color); }
+        #software-zone h2 { color: var(--sw-color); }
+
+        .zone-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            width: 100%;
+            min-height: 150px;
+        }
+
+        /* 아이템 카드 */
+        .card {
+            background: white;
+            border: 2px solid #dfe4ea;
+            border-radius: 12px;
+            padding: 12px 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: grab;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            width: 80px;
+            text-align: center;
+            touch-action: none; /* 모바일 터치 스크롤 방지 */
+            transition: transform 0.1s ease;
+        }
+
+        .card:active {
+            cursor: grabbing;
+            transform: scale(1.05);
+        }
+
+        .card.solved {
+            cursor: default;
+            pointer-events: none;
+            opacity: 0.9;
+            box-shadow: none;
+            border-color: #2ed573;
+        }
+
+        .card .icon {
+            font-size: 2.2rem;
+        }
+
+        .card .name {
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: #57606f;
+        }
+
+        /* 피드백 & 팝업 */
+        .feedback {
+            position: fixed;
+            top: 40px;
+            background: #ff4757;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 30px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+            z-index: 2000;
+        }
+
+        .feedback.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            display: none;
+        }
+
+        .success-modal {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            text-align: center;
+            z-index: 10000;
+            display: none;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .success-modal.show {
+            display: block;
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .success-modal h2 { color: #2ed573; font-size: 2.5rem; margin-top: 0; }
+        .success-modal p { font-size: 1.2rem; color: #57606f; }
+        .btn-restart {
+            background: #2ed573; color: white; border: none;
+            padding: 12px 25px; font-size: 1.1rem; border-radius: 10px;
+            cursor: pointer; font-weight: bold; margin-top: 15px;
+        }
+        .btn-restart:hover { background: #26af5f; }
+
+        @media (max-width: 600px) {
+            .zones-container { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🖥️ 하드웨어와 소프트웨어 분류하기 🖱️</h1>
+    <div class="score-board">맞힌 개수: <span id="score">0</span> / 12</div>
+
+    <div class="game-container">
+        <div class="items-box" id="items-box">
+            <div class="card" id="c1" draggable="true" data-type="hardware"><div class="icon">🖥️</div><div class="name">모니터</div></div>
+            <div class="card" id="c2" draggable="true" data-type="hardware"><div class="icon">🖱️</div><div class="name">마우스</div></div>
+            <div class="card" id="c3" draggable="true" data-type="hardware"><div class="icon">⌨️</div><div class="name">키보드</div></div>
+            <div class="card" id="c4" draggable="true" data-type="hardware"><div class="icon">🖨️</div><div class="name">프린터</div></div>
+            <div class="card" id="c5" draggable="true" data-type="hardware"><div class="icon">🎧</div><div class="name">헤드셋</div></div>
+            <div class="card" id="c6" draggable="true" data-type="hardware"><div class="icon">📷</div><div class="name">웹캠</div></div>
+            <div class="card" id="c7" draggable="true" data-type="software"><div class="icon">📺</div><div class="name">유튜브</div></div>
+            <div class="card" id="c8" draggable="true" data-type="software"><div class="icon">🤖</div><div class="name">엔트리</div></div>
+            <div class="card" id="c9" draggable="true" data-type="software"><div class="icon">🌐</div><div class="name">브라우저</div></div>
+            <div class="card" id="c10" draggable="true" data-type="software"><div class="icon">🎮</div><div class="name">마인크래프트</div></div>
+            <div class="card" id="c11" draggable="true" data-type="software"><div class="icon">📄</div><div class="name">한글</div></div>
+            <div class="card" id="c12" draggable="true" data-type="software"><div class="icon">📹</div><div class="name">줌(Zoom)</div></div>
+        </div>
+
+        <div class="zones-container">
+            <div class="zone" id="hardware-zone" data-type="hardware">
+                <h2>단단한 하드웨어</h2>
+                <div class="zone-items"></div>
+            </div>
+            <div class="zone" id="software-zone" data-type="software">
+                <h2>부드러운 소프트웨어</h2>
+                <div class="zone-items"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="feedback" id="feedback-msg">아니야! 다시 고쳐 생각해볼까? 🧐</div>
+
+    <div class="success-modal" id="success-modal">
+        <h2>🎉 100점! 축하합니다! 🎉</h2>
+        <p>하드웨어와 소프트웨어를 완벽하게 분류했어요!</p>
+        <button class="btn-restart" onclick="initGame()">다시 하기</button>
+    </div>
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <script>
+        let score = 0;
+        const scoreDisplay = document.getElementById('score');
+        const feedbackMsg = document.getElementById('feedback-msg');
+        const cards = document.querySelectorAll('.card');
+        const zones = document.querySelectorAll('.zone');
+
+        // 처음 로드될 때 보기의 순서를 무작위로 섞기
+        function shuffleItems() {
+            cards.forEach(card => {
+                card.style.order = Math.floor(Math.random() * 100);
+            });
+        }
+        
+        shuffleItems();
+
+        // 오답 피드백 띄우기
+        function showFeedback() {
+            feedbackMsg.classList.add('show');
+            setTimeout(() => { feedbackMsg.classList.remove('show'); }, 1500);
+        }
+
+        // 정답 시 점수 올리고 빵빠레 확인
+        function updateScore() {
+            score++;
+            scoreDisplay.textContent = score;
+            if (score === 12) {
+                setTimeout(() => {
+                    document.getElementById('confetti-canvas').style.display = 'block';
+                    document.getElementById('success-modal').classList.add('show');
+                    startConfetti();
+                }, 300);
+            }
+        }
+
+        // ==========================================
+        // 1. PC (마우스) 드래그 앤 드롭 이벤트
+        // ==========================================
+        cards.forEach(card => {
+            card.addEventListener('dragstart', e => {
+                if(card.classList.contains('solved')) { e.preventDefault(); return; }
+                e.dataTransfer.setData('text/plain', card.id);
+                setTimeout(() => { card.style.opacity = '0.5'; }, 0);
+            });
+            card.addEventListener('dragend', () => {
+                card.style.opacity = '1';
+            });
+        });
+
+        zones.forEach(zone => {
+            zone.addEventListener('dragover', e => {
+                e.preventDefault();
+                zone.style.transform = 'scale(1.02)';
+            });
+            zone.addEventListener('dragleave', e => {
+                zone.style.transform = 'scale(1)';
+            });
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.style.transform = 'scale(1)';
+                const id = e.dataTransfer.getData('text/plain');
+                const card = document.getElementById(id);
+                if (!card) return;
+
+                if (card.dataset.type === zone.dataset.type) {
+                    zone.querySelector('.zone-items').appendChild(card);
+                    card.classList.add('solved');
+                    card.setAttribute('draggable', 'false');
+                    updateScore();
+                } else {
+                    showFeedback();
+                }
+            });
+        });
+
+        // ==========================================
+        // 2. 모바일/태블릿 (터치) 드래그 앤 드롭 이벤트
+        // ==========================================
+        cards.forEach(card => {
+            card.addEventListener('touchmove', e => {
+                if(card.classList.contains('solved')) return;
+                e.preventDefault(); // 화면 스크롤 방지
+                const touch = e.targetTouches[0];
+                card.style.position = 'fixed';
+                card.style.zIndex = 1000;
+                card.style.left = (touch.clientX - card.offsetWidth / 2) + 'px';
+                card.style.top = (touch.clientY - card.offsetHeight / 2) + 'px';
+            }, {passive: false});
+
+            card.addEventListener('touchend', e => {
+                if(card.classList.contains('solved')) return;
+                const touch = e.changedTouches[0];
+                
+                // 마우스가 드롭된 위치의 요소를 찾기 위해 카드를 잠시 숨김
+                card.style.display = 'none';
+                const elementBeneath = document.elementFromPoint(touch.clientX, touch.clientY);
+                card.style.display = 'flex';
+                
+                // 카드 스타일 원상복구
+                card.style.position = '';
+                card.style.zIndex = '';
+                card.style.left = '';
+                card.style.top = '';
+
+                if (!elementBeneath) return;
+
+                const zone = elementBeneath.closest('.zone');
+                if (zone) {
+                    if (zone.dataset.type === card.dataset.type) {
+                        zone.querySelector('.zone-items').appendChild(card);
+                        card.classList.add('solved');
+                        card.setAttribute('draggable', 'false');
+                        updateScore();
+                    } else {
+                        showFeedback();
+                    }
+                }
+            });
+        });
+
+        // ==========================================
+        // 초기화 및 다시하기
+        // ==========================================
+        function initGame() {
+            score = 0;
+            scoreDisplay.textContent = score;
+            document.getElementById('success-modal').classList.remove('show');
+            document.getElementById('confetti-canvas').style.display = 'none';
+            
+            const itemsBox = document.getElementById('items-box');
+            cards.forEach(card => {
+                card.classList.remove('solved');
+                card.setAttribute('draggable', 'true');
+                itemsBox.appendChild(card);
+            });
+            shuffleItems();
+        }
+
+        // ==========================================
+        // 빵빠레 (종이 꽃가루) 효과 스크립트
+        // ==========================================
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let confetti = [];
+        const colors = ['#ff6b6b', '#4bcffa', '#2ed573', '#ffa502', '#9b59b6', '#34495e'];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function startConfetti() {
+            resizeCanvas();
+            confetti = [];
+            for (let i = 0; i < 150; i++) {
+                confetti.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    r: Math.random() * 6 + 4,
+                    d: Math.random() * canvas.height,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    tilt: Math.random() * 10 - 5,
+                    tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+                    tiltAngle: 0
+                });
+            }
+            requestAnimationFrame(updateConfetti);
+        }
+
+        function updateConfetti() {
+            if (canvas.style.display === 'none') return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            confetti.forEach((p, index) => {
+                p.tiltAngle += p.tiltAngleIncremental;
+                p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+                p.x += Math.sin(p.tiltAngle);
+                p.tilt = Math.sin(p.tiltAngle - index / 3) * 15;
+
+                ctx.beginPath();
+                ctx.lineWidth = p.r;
+                ctx.strokeStyle = p.color;
+                ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+                ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+                ctx.stroke();
+
+                if (p.y > canvas.height) {
+                    confetti[index].y = -20;
+                    confetti[index].x = Math.random() * canvas.width;
+                }
+            });
+            requestAnimationFrame(updateConfetti);
+        }
+    </script>
+</body>
+</html>
